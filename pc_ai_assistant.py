@@ -14,6 +14,7 @@ Usage:
 
 from __future__ import annotations
 
+import getpass
 import os
 import re
 import shlex
@@ -21,6 +22,7 @@ import subprocess
 import sys
 import webbrowser
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Callable, Dict, Optional
 
 try:
@@ -166,36 +168,36 @@ class PCAssistant:
             return ActionResult(False, f"Failed to set volume: {exc}")
 
     def safe_shell(self, command: str) -> ActionResult:
-        """Run very restricted shell commands for power users."""
-        allowed_prefixes = (
-            "echo ",
-            "date",
-            "pwd",
-            "whoami",
-            "ls",
-        )
-        if not command:
-            return ActionResult(False, "Usage: /shell <command>")
+        """Handle local utilities without invoking a command interpreter."""
+        usage = "Usage: /shell echo <text> | date | pwd | whoami | ls | help"
 
-        if not command.startswith(allowed_prefixes):
-            return ActionResult(
-                False,
-                "Blocked command. Allowed prefixes: echo, date, pwd, whoami, ls",
-            )
+        # Escape control characters before joining entries into lines.
+        def printable(value: str) -> str:
+            return "".join(char if char.isprintable() else ascii(char)[1:-1] for char in value)
+
+        if command == "help":
+            return ActionResult(True, usage)
 
         try:
-            completed = subprocess.run(
-                command,
-                shell=True,
-                text=True,
-                capture_output=True,
-                timeout=10,
-                check=False,
-            )
-            out = (completed.stdout or completed.stderr).strip() or "(no output)"
-            return ActionResult(True, f"Shell output:\n{out}")
-        except Exception as exc:
-            return ActionResult(False, f"Shell failed: {exc}")
+            if command.startswith("echo ") and command[5:].strip():
+                output = command[5:]
+            elif command == "date":
+                output = datetime.now().astimezone().isoformat(timespec="seconds")
+            elif command == "pwd":
+                output = os.getcwd()
+            elif command == "whoami":
+                output = getpass.getuser()
+            elif command == "ls":
+                names = sorted(name for name in os.listdir(".") if not name.startswith("."))
+                output = "\n".join(map(printable, names)) or "(no visible entries)"
+            else:
+                return ActionResult(False, usage)
+        except (OSError, KeyError) as exc:
+            return ActionResult(False, f"Local command failed: {exc}")
+
+        if command != "ls":
+            output = printable(output)
+        return ActionResult(True, f"Shell output:\n{output}")
 
 
 def print_help() -> None:
@@ -206,7 +208,7 @@ Commands:
   /open_website <url>    Open URL in browser (e.g. /open_website openai.com)
   /type_text <text>      Type into active window (needs pyautogui)
   /set_volume <0-100>    Set system volume (Linux/macOS)
-  /shell <cmd>           Run a restricted shell command
+  /shell <cmd>           Show local info or echo text (try /shell help)
   /help                  Show this help
   /quit                  Exit assistant
 
