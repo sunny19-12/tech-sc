@@ -36,11 +36,26 @@ python pc_ai_assistant.py
 - `/open_website <url>`: open browser URL
 - `/type_text <text>`: type text in current active window (needs `pyautogui`)
 - `/set_volume <0-100>`: set volume (Linux/macOS in this starter)
-- `/shell <cmd>`: run restricted shell command (`echo`, `date`, `pwd`, `whoami`, `ls`)
+- `/shell <cmd>`: use a local utility (try `/shell help`)
 - `/help`
 - `/quit`
 
-## Important safety note
+## Local utilities
 
-This starter intentionally uses a **restricted** action set. A full unrestricted "control my PC" agent can be dangerous.
-If you want, I can extend this into a voice assistant (wake word + speech-to-text + text-to-speech) in the next step.
+These commands work without an API key. Python handles them locally without
+starting a shell or running external programs.
+
+| Command | Result |
+| --- | --- |
+| `/shell date` | Local date and time with UTC offset |
+| `/shell pwd` | Current working directory |
+| `/shell whoami` | Local username |
+| `/shell ls` | Sorted names in the current directory, excluding dotfiles |
+| `/shell echo hello world` | Prints the supplied text literally |
+
+Only `echo` accepts arguments. For example, `/shell ls -l` is rejected and
+`/shell echo $HOME` prints `$HOME`. Quotes, pipes and redirects in echo text
+are literal. This restriction applies to `/shell` only. Other desktop actions
+such as `/open_app` still launch programs.
+
+Run the local tests with `python -m unittest discover -v`.
